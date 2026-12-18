@@ -8,11 +8,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/")
-@Tag(name = "Hello world controller", description = "Тестовый контроллер")
+@Tag(name = "Диагностика", description = "Тестовый контроллер")
 public class HelloController {
 
     @GetMapping(value = "HelloWorld")
-    @Operation(summary = "Привет мир эндпоинт да!")
+    @Operation(summary = "Проверка сервиса",
+            description = "Возвращает тестовое приветствие без авторизации.")
     public String HelloWorldEndpoint(){
         return "Hello World!";
     }

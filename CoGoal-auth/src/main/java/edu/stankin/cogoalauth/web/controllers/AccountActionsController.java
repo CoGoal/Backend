@@ -17,21 +17,26 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class AccountActionsController {
     private final AccountActions actions;
     @PostMapping("/auth/password/forgot") @ResponseStatus(HttpStatus.ACCEPTED)
-    @Operation(summary="Запросить сброс пароля", security={})
+    @Operation(summary = "Запросить сброс пароля",
+            description = "Если почта зарегистрирована, отправляет одноразовую ссылку для восстановления.")
     public void forgot(@Valid @RequestBody Forgot request) { actions.forgot(request.email()); }
     @PostMapping("/auth/password/reset") @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary="Установить пароль по одноразовой ссылке", security={})
+    @Operation(summary = "Восстановить пароль",
+            description = "Устанавливает новый пароль по токену из письма.")
     public void reset(@Valid @RequestBody Reset request) { actions.reset(request.token(),request.newPassword()); }
     @PostMapping("/auth/email/confirm") @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary="Подтвердить новый email", security={})
+    @Operation(summary = "Подтвердить почту",
+            description = "Завершает смену адреса по одноразовому токену.")
     public void confirm(@Valid @RequestBody Confirm request) { actions.confirmEmail(request.token()); }
     @PostMapping("/users/me/email-change") @ResponseStatus(HttpStatus.ACCEPTED) @SecurityRequirement(name="bearerAuth")
-    @Operation(summary="Запросить смену email")
+    @Operation(summary = "Запросить смену почты",
+            description = "Проверяет пароль и отправляет ссылку подтверждения на новый адрес.")
     public void email(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody EmailChange request) {
         actions.requestEmail(user.id(),request.newEmail(),request.password());
     }
     @PatchMapping("/auth/me/username") @SecurityRequirement(name="bearerAuth")
-    @Operation(summary="Изменить логин пользователя")
+    @Operation(summary = "Изменить логин",
+            description = "Устанавливает уникальный логин из 3–32 латинских букв, цифр или знаков подчёркивания.")
     public UserResponse username(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody UsernameChange request) {
         return actions.changeUsername(user.id(), request.username());
     }

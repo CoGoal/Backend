@@ -27,63 +27,64 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(SecurityConfig.API_PREFIX)
 @RequiredArgsConstructor
-@Tag(name = "Auth", description = "Registration, login and tokens")
+@Tag(name = "Auth", description = "Регистрация, вход и управление сессиями")
 public class AuthController {
 
     private final AuthService authService;
 
     @PostMapping("/register")
+    @Operation(summary = "Зарегистрироваться",
+            description = "Создаёт аккаунт и выдаёт пару токенов. Профиль создаётся асинхронно.")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Register with role USER and get a token pair",
-            description = "The profile in main is created asynchronously; until then main answers 404 for it. "
-                    + "409 if the email or username (ignoring case) is taken.")
     public TokenResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Вход по email или логину и паролю",
-            description = "401 при неверных данных; 423 при блокировке аккаунта после пяти попыток на 30 минут")
+    @Operation(summary = "Войти в аккаунт",
+            description = "Принимает логин или почту и пароль. После пяти неверных попыток вход блокируется на 30 минут.")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
     }
 
     @PostMapping("/refresh")
-    @Operation(summary = "Exchange a refresh token for a new pair",
-            description = "The presented token is used up. Presenting a used token again revokes all tokens of that login.")
+    @Operation(summary = "Обновить сессию",
+            description = "Заменяет refresh-токен новой парой. Повторное использование старого токена отзывает сессию.")
     public TokenResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return authService.refresh(request.refreshToken());
     }
 
     @PostMapping("/logout")
+    @Operation(summary = "Выйти из аккаунта",
+            description = "Отзывает переданный refresh-токен. Повторный запрос также возвращает 204.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Revoke a refresh token", description = "Idempotent: an unknown or revoked token is also 204")
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
     public void logout(@Valid @RequestBody RefreshTokenRequest request) {
         authService.logout(request.refreshToken());
     }
 
     @PostMapping("/logout-all")
+    @Operation(summary = "Выйти на всех устройствах",
+            description = "Отзывает все refresh-токены. Выпущенные access-токены действуют до истечения срока.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-    @Operation(summary = "Revoke all refresh tokens of the current user",
-            description = "Access tokens already issued stay valid until they expire")
     public void logoutAll(@AuthenticationPrincipal AuthenticatedUser user) {
         authService.logoutAll(user.id());
     }
 
     @GetMapping("/me")
+    @Operation(summary = "Мой аккаунт",
+            description = "Возвращает логин, почту и роли текущего пользователя.")
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-    @Operation(summary = "Current user")
     public UserResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
         return authService.me(user.id());
     }
 
     @PostMapping("/change-password")
+    @Operation(summary = "Сменить пароль",
+            description = "Проверяет текущий пароль, устанавливает новый и отзывает все refresh-токены.")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-    @Operation(summary = "Change the password and revoke all refresh tokens",
-            description = "400 with field currentPassword if it is wrong")
     public void changePassword(@AuthenticationPrincipal AuthenticatedUser user,
                                @Valid @RequestBody ChangePasswordRequest request) {
         authService.changePassword(user.id(), request);
