@@ -4,4 +4,6 @@
  <include file="db/changelog/db.changelog-master.yaml"/>
  <include file="db/changelog/002-bigint-profiles.xml"/>
  <include file="db/changelog/003-profile-ownership.xml"/>
+ <include file="db/changelog/004-goals.sql"/>
+ <include file="db/changelog/005-deposit-events.sql"/>
 </databaseChangeLog>

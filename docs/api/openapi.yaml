@@ -1,9 +1,13 @@
 openapi: 3.0.3
 info:
   title: CoGoal API
-  version: 1.3.0
+  version: 1.4.0
   description: |
     REST API сервиса взаимной подотчётности CoGoal.
+
+    Целевой контракт нескольких сервисов. Статус реализации — docs/api/goals-and-pacts.md.
+    Пока недоступны загрузка файлов, платёжный провайдер и письма о пактах.
+    Для подтверждений оплаты нужен доверенный источник событий Kafka.
 
     **Базовые соглашения**
     - Все пути начинаются с `/api/v1`.
@@ -495,8 +499,16 @@ paths:
           schema: { type: integer, format: int64 }
         - name: search
           in: query
-          description: Поиск по подстроке в названии
+          description: Поиск по подстроке в названии или логине автора
           schema: { type: string, example: java }
+        - name: withinDays
+          in: query
+          description: Срок цели в пределах указанного числа дней
+          schema: { type: integer, minimum: 1, maximum: 3650 }
+        - name: depositRange
+          in: query
+          description: До 200 рублей включительно, свыше 200 до 500 включительно или свыше 500
+          schema: { type: string, enum: [low, medium, high] }
         - name: sort
           in: query
           schema: { type: string, enum: [deadline_asc, deadline_desc, created_desc], default: deadline_asc }
@@ -582,7 +594,8 @@ paths:
       tags: [Goals]
       summary: Редактировать цель
       description: |
-        Только автор и только пока нет активного пакта (1.2.5). Можно менять название, описание, дедлайн, категорию.
+        Автор может менять условия, пока он единственный участник формирующегося пакта.
+        После первого принятия условия зафиксированы и для группового набора.
         Сумму залога и фонд после заключения активного пакта менять нельзя (1.2.6) — будет 409.
       requestBody:
         required: true
@@ -606,7 +619,8 @@ paths:
       tags: [Goals]
       summary: Удалить цель
       description: |
-        Только автор и только без активных пактов (1.2.7). Подтверждение («Вы уверены?») делает фронт.
+        Удалить цель может автор до вступления напарника или после завершения либо отмены пакта.
+        История закрытого пакта сохраняется для участников.
         Если пакт есть — 409 с текстом, что сначала нужно завершить или расторгнуть пакт (1.2.8).
       responses:
         '204': { description: Цель удалена }
@@ -624,7 +638,7 @@ paths:
     post:
       tags: [Goals]
       summary: Добавить этап к цели
-      description: Только автор, только до заключения активного пакта (1.2.5).
+      description: Только автор до вступления первого напарника.
       requestBody:
         required: true
         content:
@@ -675,7 +689,7 @@ paths:
       tags: [Invitations]
       summary: Пригласить напарника по username
       description: |
-        Автор цели приглашает человека (1.3.3). Создаётся запись `PactParticipant` со статусом `INVITED`.
+        Автор цели приглашает человека (1.3.3). Создаётся приглашение INVITE в статусе PENDING.
         Цель скрывается из ленты, пока приглашение не принято/отклонено (1.3.4). Приглашённому уходит email (1.3.5).
         Через 48 часов без ответа приглашение автоматически отклоняется (1.3.6) — это делает фоновая задача, не эндпоинт.
         В пакте максимум 5 участников (1.3.27).
@@ -704,7 +718,7 @@ paths:
       tags: [Invitations]
       summary: Откликнуться на цель из ленты
       description: |
-        Пользователь хочет стать напарником по чужой цели (1.3.2). Создаётся `PactParticipant` со статусом `REQUESTED`.
+        Пользователь откликается на чужую цель (1.3.2). Создаётся JOIN_REQUEST в статусе PENDING.
         Автор цели видит отклик во входящих и принимает/отклоняет его через `/invitations/{id}/accept|decline`.
       requestBody:
         required: false
@@ -768,7 +782,9 @@ paths:
       summary: Принять приглашение / отклик
       description: |
         Принять может тот, от кого ждут решения: приглашённый (для `INVITE`) или автор цели (для `JOIN_REQUEST`).
-        После принятия пакт переходит в `AWAITING_DEPOSITS` и для каждого участника создаётся `Deposit` в статусе
+        Принятие последнего участника по participantLimit закрывает набор. По умолчанию это первый напарник.
+        Пока есть места, пакт остаётся FORMING. Автор может закрыть набор вручную.
+        После закрытия пакт переходит в AWAITING_DEPOSITS и для каждого участника создаётся Deposit в статусе
         `PENDING_PAYMENT` (1.3.9). Активным пакт станет только когда все внесут залог (1.3.10).
       parameters:
         - $ref: '#/components/parameters/InvitationId'
@@ -868,6 +884,23 @@ paths:
               schema: { $ref: '#/components/schemas/PactDetails' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /pacts/{pactId}/close-recruitment:
+    post:
+      tags: [Pacts]
+      summary: Завершить набор группы досрочно
+      description: Автор может закрыть набор при наличии хотя бы одного напарника. Остальные заявки отклоняются.
+      parameters:
+        - $ref: '#/components/parameters/PactId'
+      responses:
+        '200':
+          description: Пакт ожидает внесения залогов
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PactDetails' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Нет напарников или набор завершён }
 
   /pacts/{pactId}/termination-votes:
     parameters:
@@ -1639,7 +1672,7 @@ components:
       type: string
       description: |
         PUBLIC — в ленте, INVITE_PENDING — скрыта, ждём ответа приглашённого (1.3.4),
-        IN_PACT — в активном пакте, в ленте не показывается
+        IN_PACT — набор закрыт, в ленте не показывается
       enum: [PUBLIC, INVITE_PENDING, IN_PACT]
     MilestoneInput:
       type: object
@@ -1657,6 +1690,12 @@ components:
         deadline: { type: string, format: date-time }
         status: { type: string, enum: [PENDING, IN_PROGRESS, COMPLETED, FAILED] }
         completedAt: { type: string, format: date-time, nullable: true }
+    ParticipantLimit:
+      type: integer
+      minimum: 2
+      maximum: 5
+      default: 2
+      description: Число мест вместе с автором. При заполнении набор закрывается автоматически.
     CreateGoalRequest:
       type: object
       required: [title, categoryId, deadline, depositAmount, charityId]
@@ -1667,7 +1706,8 @@ components:
         deadline: { type: string, format: date-time, example: '2026-11-30T20:59:00Z' }
         depositAmount:
           allOf: [ { $ref: '#/components/schemas/Money' } ]
-          description: Сумма залога для каждого участника
+          description: Положительная сумма залога для каждого участника, до 17 цифр перед точкой.
+        participantLimit: { $ref: '#/components/schemas/ParticipantLimit' }
         charityId: { type: integer, format: int64 }
         milestones:
           type: array
@@ -1696,8 +1736,18 @@ components:
         author: { $ref: '#/components/schemas/UserShort' }
         deadline: { type: string, format: date-time }
         depositAmount: { $ref: '#/components/schemas/Money' }
+        description: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        pactId: { type: integer, format: int64 }
+        pactStatus: { $ref: '#/components/schemas/PactStatus' }
+        partners:
+          type: array
+          description: Логины напарников для участников пакта
+          items: { type: string }
+        milestonesDone: { type: integer, description: Число принятых этапов текущего пользователя }
         milestonesCount: { type: integer, example: 3 }
         participantsCount: { type: integer, example: 1 }
+        participantLimit: { $ref: '#/components/schemas/ParticipantLimit' }
         status: { $ref: '#/components/schemas/GoalStatus' }
         visibility: { $ref: '#/components/schemas/GoalVisibility' }
     Goal:
@@ -1717,14 +1767,15 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Milestone' }
         pactId: { type: integer, format: int64, description: 'Пакт, созданный вместе с целью' }
-        editable: { type: boolean, description: 'false, если есть активный пакт — фронт блокирует форму' }
+        participantLimit: { $ref: '#/components/schemas/ParticipantLimit' }
+        editable: { type: boolean, description: 'Изменения доступны автору до первого вступления' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
     # ── Invitations ──
     Invitation:
       type: object
-      description: Приглашение или отклик. Физически это запись PactParticipant в статусе INVITED / REQUESTED.
+      description: Приглашение или отклик. Запись участника создаётся после принятия.
       properties:
         id: { type: integer, format: int64 }
         kind:

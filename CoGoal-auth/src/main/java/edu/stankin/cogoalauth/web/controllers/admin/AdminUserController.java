@@ -33,9 +33,8 @@ public class AdminUserController {
     private final UserAdminService userAdminService;
 
     @PutMapping("/{id}/roles")
-    @Operation(summary = "Grant or revoke ADMIN",
-            description = "The body is the complete set of roles; USER is always kept. "
-                    + "You cannot remove ADMIN from yourself (409). The user gets the new roles at the next refresh.")
+    @Operation(summary = "Изменить роли пользователя",
+            description = "Администратор задаёт набор ролей. USER сохраняется, снять ADMIN с себя нельзя. Изменения действуют после обновления токена.")
     public UserResponse changeRoles(@AuthenticationPrincipal AuthenticatedUser admin,
                                     @PathVariable Long id,
                                     @Valid @RequestBody ChangeRolesRequest request) {

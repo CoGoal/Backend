@@ -65,6 +65,7 @@ services:
       KAFKA_PROFILE_TOPIC: ${KAFKA_PROFILE_TOPIC:-cogoal.user-profiles.v1}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       KAFKA_PROFILE_GROUP: ${KAFKA_PROFILE_GROUP:-cogoal-main-profiles-v1}
+      PACT_PAYMENT_EVENTS: ${PACT_PAYMENT_EVENTS:-false}
       INITIAL_COINS: ${INITIAL_COINS:-100}
       EUREKA_URL: http://eureka:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: cogoal-main

@@ -12,6 +12,10 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI openAPI(@Value("${spring.application.name}") String appName) {
         return new OpenAPI()
+                .components(new io.swagger.v3.oas.models.Components().addSecuritySchemes("bearerAuth",
+                        new io.swagger.v3.oas.models.security.SecurityScheme()
+                                .type(io.swagger.v3.oas.models.security.SecurityScheme.Type.HTTP)
+                                .scheme("bearer").bearerFormat("JWT")))
                 .info(new Info()
                         .title(appName + " API")
                         .description("REST API сервиса CoGoal")
