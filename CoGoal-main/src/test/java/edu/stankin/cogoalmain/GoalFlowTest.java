@@ -200,7 +200,10 @@ class GoalFlowTest {
             for (int j=0; j<2; j++)
                 lifecycle.paymentConfirmed(pact, user, deposit, new BigDecimal("125.05"), "payment-"+deposit);
         }
-        assertThat(read(owner, "/pacts?status=ACTIVE").get("totalItems").asInt()).isOne();
+        var active = read(owner, "/pacts?status=ACTIVE");
+        assertThat(active.get("totalItems").asInt()).isOne();
+        assertThat(active.at("/items/0/myStatus").asString()).isEqualTo("ACTIVE");
+        assertThat(active.at("/items/0/myCompletedMilestones").asInt()).isZero();
         return pact;
     }
 
@@ -222,7 +225,10 @@ class GoalFlowTest {
         assertThat(read(owner, "/pacts/"+pact).get("status").asString()).isEqualTo("COMPLETED");
         assertThat(read(partner, "/pacts/"+pact+"/checkins?status=AUTO_APPROVED").get("totalItems").asInt()).isOne();
         assertThat(read(owner, "/users/me").get("coins").asInt()).isEqualTo(200);
-        assertThat(read(partner, "/users/me").at("/stats/completedGoals").asInt()).isOne();
+        var stats = read(partner, "/users/me").get("stats");
+        assertThat(stats.get("completedGoals").asInt()).isOne();
+        assertThat(stats.get("completedPacts").asInt()).isOne();
+        assertThat(read(partner, "/pacts?status=COMPLETED").at("/items/0/myStatus").asString()).isEqualTo("COMPLETED");
     }
 
     @Test void rejectionLimitAndMissedDeadline() throws Exception {

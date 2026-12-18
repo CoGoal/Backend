@@ -1605,6 +1605,7 @@ components:
         completedGoals: { type: integer, example: 4 }
         activePacts: { type: integer, example: 1 }
         failedGoals: { type: integer, example: 1 }
+        completedPacts: { type: integer, description: Завершённые пакты с любым итогом участника, example: 5 }
     Achievement:
       type: object
       properties:
@@ -1824,6 +1825,8 @@ components:
           items: { $ref: '#/components/schemas/UserShort' }
         nextDeadline: { type: string, format: date-time, nullable: true }
         myDepositStatus: { $ref: '#/components/schemas/DepositStatus' }
+        myStatus: { $ref: '#/components/schemas/ParticipantStatus' }
+        myCompletedMilestones: { type: integer, description: Мои принятые этапы пакта }
         pendingReviewsCount: { type: integer, description: Сколько чужих отчётов ждут моей проверки, example: 1 }
     PactDetails:
       type: object

@@ -43,7 +43,7 @@ public final class GoalApi {
         }
     }
     public record UserShort(Long id, String username, String name, String avatarUrl) {}
-    public record Stats(long completedGoals, long activePacts, long failedGoals) {}
+    public record Stats(long completedGoals, long activePacts, long failedGoals, long completedPacts) {}
     public record PublicProfile(String username, String name, String avatarUrl, Object activeItem,
                                 List<Object> achievements, Stats stats, LocalDate memberSince) {}
     public record CategoryView(Long id, String name, String description) {}
@@ -65,7 +65,8 @@ public final class GoalApi {
                               DepositStatus depositStatus, String depositStatusLabel,
                               long completedMilestones, Instant joinedAt) {}
     public record PactSummary(Long id, GoalCard goal, PactStatus status, List<UserShort> participants,
-                              Instant nextDeadline, DepositStatus myDepositStatus, long pendingReviewsCount) {}
+                              Instant nextDeadline, DepositStatus myDepositStatus, long pendingReviewsCount,
+                              MemberStatus myStatus, long myCompletedMilestones) {}
     public record FinancialTerms(String depositAmount, String currency, CharityView charity, int rewardCoins) {}
     public record TerminationState(boolean canTerminate, List<Long> votedParticipantIds, int requiredVotes) {}
     public record PactDetails(Long id, PactStatus status, GoalView goal, List<Participant> participants,

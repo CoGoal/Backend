@@ -85,10 +85,12 @@ final class PactViews {
         var next = g.getMilestones().stream().filter(m -> !"COMPLETED".equals(stage(m, viewer).status()))
                 .map(Milestone::getDeadline).min(Comparator.naturalOrder()).orElse(g.getDeadline());
         if (me.getStatus() != MemberStatus.ACTIVE) next = null;
-        return new PactSummary(p.getId(), card(g, viewer), p.getStatus(),
+        var goal = card(g, viewer);
+        return new PactSummary(p.getId(), goal, p.getStatus(),
                 p.getMembers().stream().map(m -> user(m.getProfile())).toList(), next,
                 me.getDeposit() == null ? null : me.getDeposit().getStatus(),
-                p.getReports().stream().filter(c -> canReview(c, viewer)).count());
+                p.getReports().stream().filter(c -> canReview(c, viewer)).count(),
+                me.getStatus(), goal.milestonesDone());
     }
 
     static TerminationState termination(Goal g) {

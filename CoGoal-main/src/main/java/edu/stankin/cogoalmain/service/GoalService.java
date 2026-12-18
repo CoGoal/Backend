@@ -35,8 +35,9 @@ public class GoalService {
     }
 
     public Stats stats(Long id) {
-        return new Stats(goals.countResults(id, MemberStatus.COMPLETED), goals.countActive(id),
-                goals.countResults(id, MemberStatus.FAILED));
+        long completed = goals.countResults(id, MemberStatus.COMPLETED);
+        long failed = goals.countResults(id, MemberStatus.FAILED);
+        return new Stats(completed, goals.countActive(id), failed, completed + failed);
     }
 
     public PublicProfile profile(String username) {
