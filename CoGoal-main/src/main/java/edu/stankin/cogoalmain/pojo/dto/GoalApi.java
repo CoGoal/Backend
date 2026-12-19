@@ -73,7 +73,8 @@ public final class GoalApi {
                               FinancialTerms financialTerms, List<CheckInView> recentCheckIns,
                               TerminationState termination, Long myParticipantId, Instant createdAt) {}
     public record DepositView(Long id, Long pactId, String amount, String currency, DepositStatus status,
-                              String statusLabel, String nextAction, Instant createdAt, Instant updatedAt) {}
+                              String statusLabel, String nextAction, Instant createdAt, Instant updatedAt,
+                              boolean canConfirmDemo) {}
     public record ProofView(Long id, ProofType type, String fileUrl, String externalUrl,
                             String description, Instant uploadedAt) {}
     public record Review(Long id, UserShort reviewer, ReportStatus status, String comment, Instant createdAt) {}

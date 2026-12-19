@@ -28,7 +28,7 @@ public class PactLifecycle {
         var p = g.getPact();
         var deposit = p.member(user).orElseThrow(DomainError::forbidden).getDeposit();
         if (deposit == null || !deposit.getId().equals(depositId) || deposit.getAmount().compareTo(rubles) != 0
-                || paymentId == null || paymentId.isBlank()) throw invalid("paymentId", "Платёж не соответствует залогу");
+                || paymentId == null || paymentId.isBlank() || paymentId.startsWith(Deposit.DEMO_PREFIX)) throw invalid("paymentId", "Платёж не соответствует залогу");
         if (paymentId.equals(deposit.getPaymentId())) return;
         if (p.getStatus() == PactStatus.CANCELLED && deposit.getStatus() == DepositStatus.FAILED) {
             deposit.setPaymentId(paymentId);
@@ -37,7 +37,12 @@ public class PactLifecycle {
         }
         if (p.getStatus() != PactStatus.AWAITING_DEPOSITS || deposit.getStatus() != DepositStatus.PENDING_PAYMENT)
             throw conflict("DEPOSIT_CLOSED", "Пакт не ожидает этот платёж");
-        Instant now = Instant.now();
+        recordDeposit(g, deposit, paymentId, Instant.now());
+    }
+
+    // Both callers hold the pact lock and validate the deposit before recording it.
+    void recordDeposit(Goal g, Deposit deposit, String paymentId, Instant now) {
+        var p = g.getPact();
         deposit.setPaymentId(paymentId);
         change(deposit, DepositStatus.PAID, now);
         if (!InvitationService.firstDeadline(g).isAfter(now)) cancel(g, now);
@@ -51,7 +56,7 @@ public class PactLifecycle {
                         DepositStatus result) {
         var g = goals.lockPact(pactId).orElseThrow(DomainError::missing);
         var d = g.getPact().member(user).orElseThrow(DomainError::forbidden).getDeposit();
-        if (d == null || !d.getId().equals(depositId) || d.getAmount().compareTo(amount) != 0
+        if (d == null || d.isDemo() || !d.getId().equals(depositId) || d.getAmount().compareTo(amount) != 0
                 || paymentId == null || !paymentId.equals(d.getPaymentId()))
             throw invalid("paymentId", "Операция не соответствует залогу");
         if (d.getStatus() == result) return;

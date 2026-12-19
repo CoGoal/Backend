@@ -24,6 +24,7 @@ public interface DepositRepository extends JpaRepository<Deposit, Long> {
                g.charity.id as charityId, d.paymentId as paymentId, d.amount as amount, d.status as status
         from Goal g join g.pact.members m join m.deposit d
         where d.published = false and d.status in (PENDING_PAYMENT, REFUND_PENDING, CHARITY_TRANSFER_PENDING)
+          and (d.paymentId is null or d.paymentId not like 'local-demo:%')
         order by d.id
         """)
     List<Pending> outgoing(Pageable page);

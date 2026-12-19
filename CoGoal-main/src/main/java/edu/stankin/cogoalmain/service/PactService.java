@@ -13,6 +13,8 @@ import static edu.stankin.cogoalmain.service.DomainError.*;
 import org.springframework.data.domain.Sort;
 import java.time.Duration;
 import java.net.URI;
+import edu.stankin.cogoalmain.config.DemoDepositMode;
+import org.springframework.core.env.Environment;
 
 @Service
 @RequiredArgsConstructor
@@ -22,6 +24,7 @@ public class PactService {
     private final ChatMessageRepository messages;
     private final CheckInRepository reports;
     private final PactLifecycle lifecycle;
+    private final Environment environment;
 
     public Results<PactSummary> list(Long user, PactStatus status, int number, int size) {
         return Results.of(goals.pacts(user, status, page(number, size, Sort.by("id").descending()))
@@ -34,11 +37,34 @@ public class PactService {
     }
 
     public DepositView deposit(Long user, Long id) {
-        var d = member(find(id), user).getDeposit();
+        var g = find(id);
+        var d = member(g, user).getDeposit();
         if (d == null) throw missing();
-        String action = d.getStatus() == DepositStatus.PENDING_PAYMENT ? "Внесите залог для активации пакта" : null;
+        boolean available = DemoDepositMode.enabled(environment) && canConfirm(g, d, Instant.now());
+        String action = available ? "Внести тестовый залог" : null;
         return new DepositView(d.getId(), id, d.getAmount().toPlainString(), "RUB", d.getStatus(),
-                d.getStatus().label, action, d.getCreatedAt(), d.getUpdatedAt());
+                d.getStatus().label, action, d.getCreatedAt(), d.getUpdatedAt(), available);
+    }
+
+    private boolean canConfirm(Goal g, Deposit deposit, Instant now) {
+        return g.getPact().getStatus() == PactStatus.AWAITING_DEPOSITS
+                && deposit != null && deposit.getStatus() == DepositStatus.PENDING_PAYMENT
+                && InvitationService.firstDeadline(g).isAfter(now);
+    }
+
+    @Transactional
+    public PactDetails confirmDemoDeposit(Long user, Long id) {
+        if (!DemoDepositMode.enabled(environment)) throw missing();
+        var g = lock(id);
+        var me = member(g, user);
+        var d = me.getDeposit();
+        if (d != null && d.getStatus() == DepositStatus.PAID && d.isDemo())
+            return PactViews.details(g, me);
+        Instant now = Instant.now();
+        if (!canConfirm(g, d, now))
+            throw conflict("DEPOSIT_CLOSED", "Пакт не ожидает тестовый залог или срок уже истёк");
+        lifecycle.recordDeposit(g, d, Deposit.DEMO_PREFIX + d.getId(), now);
+        return PactViews.details(g, me);
     }
 
     @Transactional

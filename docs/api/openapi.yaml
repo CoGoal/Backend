@@ -949,6 +949,24 @@ paths:
               schema: { $ref: '#/components/schemas/Deposit' }
         '404': { description: Залога ещё нет (пакт не принят) }
 
+  /pacts/{pactId}/deposits/me/demo:
+    post:
+      tags: [Deposits]
+      summary: Внести тестовый залог
+      description: Только для профиля demo-deposits при отключённых платёжных событиях. Подтверждает залог текущего участника без списаний. Последнее подтверждение активирует пакт.
+      parameters:
+        - $ref: '#/components/parameters/PactId'
+      responses:
+        '200':
+          description: Текущее состояние пакта. Повторное подтверждение того же тестового залога безопасно.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PactDetails' }
+        '401': { description: Требуется вход }
+        '403': { description: Пользователь не участвует в пакте }
+        '404': { description: Пакт отсутствует или тестовый режим выключен }
+        '409': { description: Пакт не ожидает залог или срок уже истёк }
+
   /pacts/{pactId}/deposits/me/payment:
     post:
       tags: [Deposits]
@@ -1878,6 +1896,10 @@ components:
         currency: { type: string, example: RUB }
         status: { $ref: '#/components/schemas/DepositStatus' }
         statusLabel: { type: string, example: Ожидает оплаты }
+        canConfirmDemo:
+          type: boolean
+          description: Можно показать кнопку тестового залога текущему участнику
+          example: false
         nextAction:
           type: string
           nullable: true

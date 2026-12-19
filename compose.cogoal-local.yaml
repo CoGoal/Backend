@@ -1,0 +1,35 @@
+# Local demo with isolated PostgreSQL, Kafka and Mailpit. Build from the two checkouts.
+services:
+  frontend:
+    ports: !override ["127.0.0.1:5173:80"]
+  postgres:
+    container_name: cogoal-local-postgres
+    ports: !reset []
+  kafka:
+    container_name: cogoal-local-kafka
+    ports: !reset []
+  mailpit:
+    ports: !override ["127.0.0.1:8026:8025"]
+  eureka:
+    ports: !reset []
+  cogoal-main:
+    container_name: cogoal-local-main
+    environment:
+      SPRING_PROFILES_ACTIVE: demo-deposits
+      DB_URL: jdbc:postgresql://postgres:5432/CoGoal
+      DB_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+  auth:
+    environment:
+      FRONTEND_URL: http://localhost:5173
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_AUTH: "false"
+      SMTP_STARTTLS: "false"
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+      DB_URL: jdbc:postgresql://postgres:5432/cg-auth
+      DB_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+  gateway:
+    ports: !override ["127.0.0.1:8088:8080"]

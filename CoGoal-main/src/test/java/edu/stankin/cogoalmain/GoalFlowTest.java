@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
+@org.springframework.test.context.ActiveProfiles("demo-deposits")
 @AutoConfigureMockMvc
 class GoalFlowTest {
     @Autowired MockMvc mvc;
@@ -205,6 +206,37 @@ class GoalFlowTest {
         assertThat(active.at("/items/0/myStatus").asString()).isEqualTo("ACTIVE");
         assertThat(active.at("/items/0/myCompletedMilestones").asInt()).isZero();
         return pact;
+    }
+
+    @Test void demoDepositsOnlyConfirmTheCallerAndActivateAfterEveryonePays() throws Exception {
+        var g = create(",\"participantLimit\":3");
+        long id = g.get("pactId").asLong();
+        String pact = "/pacts/" + id;
+        String deposit = pact + "/deposits/me";
+        String demo = "/api/v1" + deposit + "/demo";
+        call(owner, post(demo), 409);
+        for (long user : List.of(partner, stranger)) {
+            var i = call(user, post("/api/v1/goals/" + g.get("id") + "/join-requests"), 201);
+            call(owner, post("/api/v1/invitations/" + i.get("id") + "/accept"), 200);
+        }
+        mvc.perform(post(demo)).andExpect(status().isUnauthorized());
+        call(account(), post(demo), 403);
+        assertThat(read(owner, deposit).get("canConfirmDemo").asBoolean()).isTrue();
+        var coins = read(owner, "/users/me").get("coins");
+        for (int retry = 0; retry < 2; retry++) {
+            var result = call(owner, post(demo), 200);
+            assertThat(result.get("status").asString()).isEqualTo("AWAITING_DEPOSITS");
+        }
+        assertThat(read(owner, deposit).get("canConfirmDemo").asBoolean()).isFalse();
+        assertThat(read(partner, deposit).get("status").asString()).isEqualTo("PENDING_PAYMENT");
+        assertThat(call(partner, post(demo), 200).get("status").asString()).isEqualTo("AWAITING_DEPOSITS");
+        assertThat(call(stranger, post(demo), 200).get("status").asString()).isEqualTo("ACTIVE");
+        assertThat(call(stranger, post(demo), 200).get("status").asString()).isEqualTo("ACTIVE");
+        assertThat(read(owner, "/users/me").get("coins")).isEqualTo(coins);
+        call(owner, post("/api/v1" + pact + "/checkins").content(PROOF), 201);
+        lifecycle.tick(id, Instant.now().plus(Duration.ofDays(10)));
+        call(owner, post(demo), 409);
+        assertThat(deposits.outgoing(Pageable.unpaged())).noneMatch(t -> t.getPactId().equals(id));
     }
 
     @Test void reviewsAndRewards() throws Exception {
