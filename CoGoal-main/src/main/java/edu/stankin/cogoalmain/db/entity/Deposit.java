@@ -17,7 +17,13 @@ public class Deposit {
     private BigDecimal amount;
     @Enumerated(EnumType.STRING)
     private DepositStatus status = DepositStatus.PENDING_PAYMENT;
+    public static final String DEMO_PREFIX = "local-demo:";
     private String paymentId;
+
+    public boolean isDemo() {
+        return paymentId != null && paymentId.startsWith(DEMO_PREFIX);
+    }
+
     private boolean published;
     private Instant createdAt;
     private Instant updatedAt;

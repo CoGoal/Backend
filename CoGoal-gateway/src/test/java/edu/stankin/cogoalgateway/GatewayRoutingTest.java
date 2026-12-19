@@ -74,7 +74,7 @@ class GatewayRoutingTest {
     void goalAndPactActionsReachMain() throws Exception {
         for (String path : List.of("/api/v1/goals", "/api/v1/goals/1/join-requests",
                 "/api/v1/invitations/2/accept", "/api/v1/pacts/3/close-recruitment",
-                "/api/v1/pacts/3/checkins", "/api/v1/checkins/4/reviews")) {
+                "/api/v1/pacts/3/deposits/me/demo", "/api/v1/pacts/3/checkins", "/api/v1/checkins/4/reviews")) {
             assertThat(send(post(path).header("Authorization", "Bearer token").build()).body()).isEqualTo("main");
             assertThat(MAIN.last().path()).isEqualTo(path);
             assertThat(MAIN.last().headers().getFirst("Authorization")).isEqualTo("Bearer token");
