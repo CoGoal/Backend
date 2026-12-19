@@ -6,7 +6,24 @@ if not exist .env (
   exit /b 1
 )
 if not defined FRONTEND_CONTEXT if not exist Frontend\Dockerfile if exist ..\Frontend\Dockerfile set "FRONTEND_CONTEXT=../Frontend"
+set "MODE=%~1"
+if not defined MODE (
+  set "MODE=local"
+  if defined COMPOSE_FILE (
+    set COMPOSE_FILE | findstr /I /L "docker-compose.neon.yml" >nul && set "MODE=neon"
+  ) else (
+    findstr /R /I "^COMPOSE_FILE=.*docker-compose\.neon\.yml" .env >nul && set "MODE=neon"
+  )
+)
 set "STACK=docker compose -p cogoal-local --env-file .env -f docker-compose.yml -f compose.cogoal-local.yaml"
+if /I "%MODE%"=="neon" (
+  set "STACK=%STACK% -f docker-compose.neon.yml"
+) else if /I not "%MODE%"=="local" (
+  echo Usage: Start-CoGoal.cmd [local^|neon]
+  exit /b 1
+)
+echo Starting CoGoal in %MODE% mode.
+%STACK% config --quiet || exit /b 1
 docker info >nul 2>&1 || docker desktop start --timeout 120 || goto failed
 %STACK% up --build -d --wait --wait-timeout 300 gateway frontend || goto failed
 for /L %%I in (1,1,45) do (
