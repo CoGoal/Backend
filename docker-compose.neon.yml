@@ -1,11 +1,21 @@
 # Merge with docker-compose.yml. Credentials come from the ignored .env.
 services:
+  frontend:
+    build:
+      context: ${FRONTEND_CONTEXT:-./Frontend}
+      args:
+        VITE_STORAGE_SCOPE: neon
   postgres:
     profiles: [local-db]
   auth-db-init:
     profiles: [local-db]
   cogoal-main:
     environment:
+      JWT_SECRET: ${NEON_JWT_SECRET:?set a separate NEON_JWT_SECRET for Neon}
+      KAFKA_PROFILE_TOPIC: ${NEON_PROFILE_TOPIC:-cogoal.neon.user-profiles.v1}
+      KAFKA_PROFILE_GROUP: ${NEON_PROFILE_GROUP:-cogoal-neon-main-profiles-v1}
+      APP_PACT_COMMANDSTOPIC: ${NEON_DEPOSIT_COMMANDS_TOPIC:-cogoal.neon.deposits.commands.v1}
+      APP_PACT_RESULTSTOPIC: ${NEON_DEPOSIT_RESULTS_TOPIC:-cogoal.neon.deposits.results.v1}
       DB_URL: ${MAIN_DB_URL:?set MAIN_DB_URL for Neon}
       DB_USERNAME: ${MAIN_DB_USERNAME:?set MAIN_DB_USERNAME for Neon}
       DB_PASSWORD: ${MAIN_DB_PASSWORD:?set MAIN_DB_PASSWORD for Neon}
@@ -16,6 +26,8 @@ services:
       eureka: {condition: service_healthy}
   auth:
     environment:
+      JWT_SECRET: ${NEON_JWT_SECRET:?set a separate NEON_JWT_SECRET for Neon}
+      KAFKA_PROFILE_TOPIC: ${NEON_PROFILE_TOPIC:-cogoal.neon.user-profiles.v1}
       DB_URL: ${AUTH_DB_URL:?set AUTH_DB_URL for Neon}
       DB_USERNAME: ${AUTH_DB_USERNAME:?set AUTH_DB_USERNAME for Neon}
       DB_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD for Neon}

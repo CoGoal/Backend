@@ -7,7 +7,7 @@ Backend включает CoGoal-main, CoGoal-auth, CoGoal-eureka и CoGoal-gatew
 Frontend — отдельный Git-репозиторий. Для совместного запуска клонируйте его в `Frontend` внутри этой папки, если его ещё нет:
 
 ```powershell
-git clone --branch features/CG-4/FrontDeployConfig https://github.com/CoGoal/Frontend.git Frontend
+git clone https://github.com/CoGoal/Frontend.git Frontend
 ```
 
 Если фронт уже находится в другой папке, задайте `FRONTEND_CONTEXT` в `.env` — путь к папке с его `Dockerfile`. Папка `Frontend` исключена из Git backend; изменения фронта сохраняются в его собственном репозитории.
@@ -18,7 +18,7 @@ git clone --branch features/CG-4/FrontDeployConfig https://github.com/CoGoal/Fro
 docker compose up -d --build
 ```
 
-Для новой копии репозитория сначала скопируйте `.env.example` в `.env` и задайте собственный случайный `JWT_SECRET` (не менее 32 символов). `.env` исключён из Git. В текущей рабочей копии файл уже создан. Для синхронизации профилей используется Kafka.
+Для новой копии репозитория сначала скопируйте `.env.example` в `.env` и задайте собственный случайный `JWT_SECRET` (не менее 32 символов). `.env` исключён из Git. Для синхронизации профилей используется Kafka.
 
 | Адрес | Назначение |
 | --- | --- |
@@ -30,7 +30,7 @@ docker compose up -d --build
 | http://localhost:8761 | Eureka |
 | http://localhost:8025 | Локальные письма в Mailpit |
 
-В локальном режиме main использует базу CoGoal, auth — cg-auth. Сервис auth-db-init создаёт cg-auth, если её ещё нет; он работает и с существующим томом PostgreSQL. В текущей рабочей копии сервисы переведены на Neon: main_db и auth_db. Main и auth не публикуют HTTP-порты наружу. Для остановки используйте `docker compose stop`.
+В локальном режиме main использует базу CoGoal, auth — cg-auth. Сервис auth-db-init создаёт cg-auth, если её ещё нет; он работает и с существующим томом PostgreSQL. Main и auth не публикуют HTTP-порты наружу. Для остановки используйте `docker compose stop`.
 
 Frontend собирается через Node.js и раздаётся Nginx. Запросы `/api/v1/**` проксируются в gateway внутри Compose; браузеру не нужен адрес контейнера. Ссылки `/reset-password?token=...` и `/email-confirm?token=...` открывают соответствующие формы даже после перезагрузки страницы. `FRONTEND_URL` в auth должен совпадать с внешним адресом фронта; по умолчанию это `http://localhost:5173`. При смене порта задайте и `FRONTEND_PORT`, и `FRONTEND_URL`.
 
@@ -42,22 +42,36 @@ docker compose up -d --build kafka mailpit eureka auth cogoal-main gateway
 
 ## Базы Neon
 
-Подключения задаются отдельно: MAIN_DB_URL / MAIN_DB_USERNAME / MAIN_DB_PASSWORD и AUTH_DB_URL / AUTH_DB_USERNAME / AUTH_DB_PASSWORD. Секреты хранятся в игнорируемом `.env`. В JDBC URL нужен TLS: `?sslmode=require&channelBinding=require`; пароль передаётся отдельной переменной. [Подключение Java к Neon](https://neon.com/docs/guides/java).
+Настройте два подключения в игнорируемом файле `.env`. Сервис main использует `MAIN_DB_URL`, `MAIN_DB_USERNAME`, `MAIN_DB_PASSWORD`. Для auth задайте `AUTH_DB_URL`, `AUTH_DB_USERNAME`, `AUTH_DB_PASSWORD`. Используйте разные базы, например `main_db` и `auth_db`. Передавайте пароли отдельно от JDBC URL. Пример для Docker с проверкой сертификата приведён в `.env.example`.
 
-В текущем `.env` включён режим Neon:
+Задайте два разных случайных секрета длиной от 32 символов. `JWT_SECRET` используется для локального запуска, `NEON_JWT_SECRET` для Neon. Это обязательная настройка и для существующих установок. При смене ключа потребуется повторный вход. В Neon используются отдельные топики Kafka для профилей и залогов, так как в разных базах у разных людей может оказаться один и тот же ID.
+
+Для стандартного запуска с Neon добавьте в `.env`
 
 ```dotenv
 COMPOSE_PATH_SEPARATOR=:
 COMPOSE_FILE=docker-compose.yml:docker-compose.neon.yml
 ```
 
-Поэтому обычный `docker compose up -d --wait` использует Neon. Дополнительный Compose-файл убирает зависимости от локального PostgreSQL и auth-db-init; они включаются только профилем local-db. Размер пула каждого сервиса по умолчанию 5, минимум простаивающих соединений 0. При необходимости задайте DB_POOL_SIZE и DB_POOL_MIN_IDLE.
+Запустите `docker compose up -d --build --wait`. Локальные PostgreSQL и auth-db-init доступны только с профилем `local-db`. Пул каждого сервиса по умолчанию содержит до пяти соединений. Настроить лимиты можно через `DB_POOL_SIZE` и `DB_POOL_MIN_IDLE`.
 
-Для новой копии заполните подключения в `.env` по `.env.example` и включите две переменные выше. На пустых базах схему создаст Liquibase. Существующие данные в этой рабочей копии перенесены из локального PostgreSQL вместе с историей Liquibase; количество строк и содержимое всех таблиц сверены. Исходный том и резервные копии сохранены. Payment-сервис ещё не подключён к backend, его база не участвует в переносе.
+### Тестовый стенд с Neon
 
-Чтобы вернуть локальный режим, уберите COMPOSE_FILE / COMPOSE_PATH_SEPARATOR и MAIN_DB_* / AUTH_DB_* из `.env`, затем пересоздайте сервисы. Это переключает их на прежний локальный том; новые записи из Neon назад автоматически не копируются.
+При соседних клонах укажите `FRONTEND_CONTEXT=../Frontend` в `.env`. В Windows выполните `Start-CoGoal.cmd neon` для Neon или `Start-CoGoal.cmd local` для локального PostgreSQL. Без аргумента скрипт выберет Neon, если в `COMPOSE_FILE` указан `docker-compose.neon.yml`. В остальных случаях он выберет локальный режим.
 
-Посмотреть базы можно в [консоли Neon](https://console.neon.tech) или DBeaver. В DBeaver создайте подключение PostgreSQL: Host из JDBC URL, порт 5432, Database auth_db либо main_db, Username из соответствующей переменной `.env`. Пароль берётся там же. В Driver properties задайте sslmode=require и channelBinding=require. Таблицы находятся в схеме public. [Настройки PostgreSQL в DBeaver](https://dbeaver.com/docs/dbeaver/Database-driver-PostgreSQL/).
+На других платформах для запуска с Neon выполните
+
+```sh
+docker compose -p cogoal-local --env-file .env -f docker-compose.yml -f compose.cogoal-local.yaml -f docker-compose.neon.yml up --build -d --wait gateway frontend
+```
+
+Порядок файлов важен. Последний файл переопределяет локальные подключения. Открывайте [фронт](http://localhost:5173), [Swagger](http://localhost:8088/swagger-ui.html) и [Mailpit](http://localhost:8026). На тестовом стенде залоги меняют записи в выбранной базе без списания денег. Письма, включая сброс пароля, остаются в Mailpit. Используйте этот режим только с тестовыми данными.
+
+### Перенос данных и проверка
+
+Liquibase при старте обновляет схему выбранной базы. Переключение Compose не копирует и не синхронизирует записи. Перед объединением существующих баз сохраните резервные копии и проверьте перенос на отдельном стенде. Сохраните ID и хеши паролей облачных пользователей. При совпадениях ID назначьте импортируемым аккаунтам новые номера и обновите ссылки в обеих базах. Разрешите конфликты логинов и email до импорта. Сверьте профили, членство в пактах, сообщения и следующие значения счётчиков ID. Дампы и таблицы соответствия ID храните вне Git.
+
+Таблицы доступны в схеме `public` через [консоль Neon](https://console.neon.tech) или DBeaver. Проверить оба варианта Compose без подключения к базам можно командой `python tests/test_compose_modes.py`.
 
 ## Авторизация
 
@@ -139,7 +153,7 @@ Auth использует приложенную схему `src/main/resources/
 
 Положите клоны Backend и Frontend рядом. Для тестового стенда создайте в Backend файл `.env` из `.env.example` с отдельным случайным `JWT_SECRET`, `FRONTEND_CONTEXT=../Frontend` и `PACT_PAYMENT_EVENTS=false`. Для клона внутри Backend оставьте `FRONTEND_CONTEXT=./Frontend`.
 
-В Windows запустите `Start-CoGoal.cmd` из Backend. На любой платформе можно выполнить из той же папки
+В Windows запустите `Start-CoGoal.cmd local` из Backend. На любой платформе можно выполнить из той же папки
 
 ```sh
 docker compose -p cogoal-local --env-file .env -f docker-compose.yml -f compose.cogoal-local.yaml up --build -d --wait gateway frontend
